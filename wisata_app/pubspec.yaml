@@ -1,0 +1,35 @@
+name: wisata_app
+description: "Tugas UAS Semester 5 - Aplikasi WisataNesia"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.10.4 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.2       # State Management (MVVM)
+  http: ^1.1.0           # Untuk Mock API
+  shared_preferences: ^2.2.2 # Simpan Tema Dark/Light
+  url_launcher: ^6.2.4   # Buka Google Maps
+  
+  # --- WAJIB ADA UNTUK DATABASE (CRUD) ---
+  sqflite: ^2.3.0        # Database SQLite
+  path: ^1.9.0           # Lokasi file database
+
+dependency_overrides:
+  # Solusi untuk kendala SDK Level 34 di laporan Bos
+  shared_preferences_android: 2.3.3
+  url_launcher_android: 6.3.10
+  # PENTING: Jangan tambahkan sqflite_android di sini agar tidak error
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true
