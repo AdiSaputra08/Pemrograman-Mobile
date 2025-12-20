@@ -38,7 +38,7 @@ class _DetailScreenState extends State<DetailScreen> {
     // ✅ ANIMASI GESER OTOMATIS (Auto-Scroll)
     if (widget.wisata.imageUrls.length > 1) {
       _timer = Timer.periodic(const Duration(seconds: 5), (Timer timer) {
-        if (!mounted) return; // Penting: Cek apakah widget masih ada
+        if (!mounted) return;
         if (_pageController.hasClients) {
           int nextPageIndex = _currentPage + 1;
           if (nextPageIndex >= widget.wisata.imageUrls.length) {
@@ -57,8 +57,34 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void dispose() {
     _pageController.dispose();
-    _timer?.cancel(); // Pastikan timer dibatalkan
+    _timer?.cancel();
     super.dispose();
+  }
+
+  // ✅ FUNGSI HAPUS DATA (SAYA TAMBAHKAN INI)
+  void _confirmDelete(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Wisata?'),
+        content: const Text('Data ini akan hilang permanen dari database.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () {
+              // Panggil Provider untuk hapus
+              Provider.of<WisataProvider>(context, listen: false).removeWisata(widget.wisata.id!);
+              Navigator.of(ctx).pop(); // Tutup Dialog
+              Navigator.of(context).pop(); // Kembali ke Home
+            },
+            child: const Text('Hapus', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openMap(BuildContext context) async {
@@ -69,7 +95,9 @@ class _DetailScreenState extends State<DetailScreen> {
         throw 'Could not launch maps';
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Gagal buka peta: $e")));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Gagal buka peta: $e")));
+      }
     }
   }
 
@@ -215,11 +243,10 @@ class _DetailScreenState extends State<DetailScreen> {
   // ✅ Tombol Melihat Foto Lain (Glassmorphism)
   Widget _buildGalleryButton(int totalImages) {
     return GestureDetector(
-      // onTap: () { Navigasi ke Gallery Screen terpisah },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(30),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8), // Blur lebih kuat
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
@@ -233,7 +260,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 const Icon(Icons.photo_library_rounded, color: Colors.white, size: 16),
                 const SizedBox(width: 8),
                 Text(
-                  "Lihat Semua Foto (${totalImages})",
+                  "Lihat Semua Foto ($totalImages)",
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -285,6 +312,7 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
             
             actions: [
+              // 1. TOMBOL EDIT
               Padding(
                 padding: const EdgeInsets.only(right: 8, top: 8),
                 child: _buildGlassBtn(
@@ -292,6 +320,16 @@ class _DetailScreenState extends State<DetailScreen> {
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(wisata: widget.wisata))),
                 ),
               ),
+              // 2. TOMBOL DELETE (SAYA SISIPKAN DI SINI)
+              Padding(
+                padding: const EdgeInsets.only(right: 8, top: 8),
+                child: _buildGlassBtn(
+                  icon: Icons.delete_rounded,
+                  color: Colors.redAccent, // Warna merah biar jelas
+                  onTap: () => _confirmDelete(context),
+                ),
+              ),
+              // 3. TOMBOL FAVORITE
               Padding(
                 padding: const EdgeInsets.only(right: 16, top: 8),
                 child: _buildGlassBtn(
@@ -393,12 +431,12 @@ class _DetailScreenState extends State<DetailScreen> {
                           bottom: 82, 
                           right: 24,
                           child: Opacity(
-                            opacity: bigTitleOpacity, // Muncul bersama Judul Besar
+                            opacity: bigTitleOpacity,
                             child: _buildGalleryButton(imageUrls.length),
                           ),
                         ),
 
-                      // LOKASI dan JUDUL BESAR (Menggunakan Opacity dan Positioned)
+                      // LOKASI dan JUDUL BESAR
                       Positioned(
                         bottom: 40 + (380.0 - currentHeight) * 0.5,
                         left: 24,
@@ -408,7 +446,7 @@ class _DetailScreenState extends State<DetailScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Judul Besar yang sebenarnya 
+                              // Judul Besar
                               Text(
                                 widget.wisata.nama,
                                 style: const TextStyle(
@@ -502,7 +540,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         return _buildReviewCard(review, surfaceColor, textColor, mutedColor);
                       },
                     ),
-                  const SizedBox(height: 100), // Spasi untuk Floating Button
+                  const SizedBox(height: 100),
                 ],
               ),
             ),

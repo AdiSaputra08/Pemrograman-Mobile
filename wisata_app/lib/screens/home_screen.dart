@@ -35,11 +35,10 @@ class _ModernStickyHeaderDelegate extends SliverPersistentHeaderDelegate {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scaffoldColor = Theme.of(context).scaffoldBackgroundColor;
     
-    // --- PERBAIKAN WARNA ADAPTIF (Header Bawah) ---
-    // Hijau Terang untuk Dark Mode, Hijau Tua untuk Light Mode
+    // Warna Adaptif
     final Color activeColor = isDark ? Colors.tealAccent[200]! : const Color(0xFF00695C);
     final Color pillColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final Color textColorSelected = isDark ? Colors.black : Colors.white; // Teks di dalam tombol hijau
+    final Color textColorSelected = isDark ? Colors.black : Colors.white;
     final Color textColorUnselected = isDark ? Colors.white70 : Colors.grey[700]!;
 
     return Container(
@@ -52,7 +51,7 @@ class _ModernStickyHeaderDelegate extends SliverPersistentHeaderDelegate {
       child: Stack(
         alignment: Alignment.centerLeft,
         children: [
-          // A. KATEGORI
+          // A. LIST KATEGORI
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
@@ -65,6 +64,9 @@ class _ModernStickyHeaderDelegate extends SliverPersistentHeaderDelegate {
               itemCount: categories.length,
               itemBuilder: (ctx, index) {
                 final isSelected = selectedIndex == index;
+                // ✅ LOGIKA KHUSUS: Jika kategori "Favorit", kasih ikon hati
+                final isFavoriteTab = categories[index] == "Favorit";
+                
                 return GestureDetector(
                   onTap: () => onCategorySelected(index),
                   child: AnimatedContainer(
@@ -82,13 +84,25 @@ class _ModernStickyHeaderDelegate extends SliverPersistentHeaderDelegate {
                       ),
                     ),
                     child: Center(
-                      child: Text(
-                        categories[index],
-                        style: TextStyle(
-                          color: isSelected ? textColorSelected : textColorUnselected,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                          fontSize: 14,
-                        ),
+                      child: Row(
+                        children: [
+                          if (isFavoriteTab) ...[
+                            Icon(
+                              Icons.favorite_rounded, 
+                              size: 16, 
+                              color: isSelected ? textColorSelected : Colors.redAccent
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Text(
+                            categories[index],
+                            style: TextStyle(
+                              color: isSelected ? textColorSelected : textColorUnselected,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -97,7 +111,7 @@ class _ModernStickyHeaderDelegate extends SliverPersistentHeaderDelegate {
             ),
           ),
 
-          // B. TOMBOL SEARCH KECIL (Muncul saat scroll)
+          // B. TOMBOL SEARCH STICKY
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
@@ -113,7 +127,6 @@ class _ModernStickyHeaderDelegate extends SliverPersistentHeaderDelegate {
                 ],
               ),
               child: IconButton(
-                // Ikon Hijau Terang di Dark Mode agar kelihatan
                 icon: Icon(Icons.search, color: activeColor),
                 onPressed: onSearchTap, 
               ),
@@ -143,7 +156,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
   int _selectedIndex = 0;
-  final List<String> _categories = ["Semua", "Pegunungan", "Wisata", "Pantai"];
+  
+  // ✅ UPDATE: Menambahkan "Favorit" ke dalam daftar kategori
+  final List<String> _categories = ["Semua", "Favorit", "Pegunungan", "Wisata", "Pantai"];
+  
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   bool _showStickySearch = false;
@@ -169,7 +185,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onScroll() {
-    // Tampilkan icon search bawah jika header atas sudah lewat
     if (_scrollController.offset > 150 && !_showStickySearch) {
       setState(() => _showStickySearch = true);
     } else if (_scrollController.offset <= 150 && _showStickySearch) {
@@ -197,10 +212,26 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ✅ LOGIKA FILTER BARU (Termasuk Filter Favorit)
   List<Wisata> _getFilteredData(WisataProvider provider) {
-    List<Wisata> filteredByCategory = provider.getByCategory(_categories[_selectedIndex]);
-    if (_searchQuery.isEmpty) return filteredByCategory;
-    return filteredByCategory.where((wisata) {
+    List<Wisata> filteredList;
+    String selectedCategory = _categories[_selectedIndex];
+
+    // 1. Filter Dasar Berdasarkan Kategori
+    if (selectedCategory == 'Semua') {
+      filteredList = provider.wisataList;
+    } else if (selectedCategory == 'Favorit') {
+      // Ambil hanya yang di-love
+      filteredList = provider.wisataList.where((item) => provider.isFavorite(item.id)).toList();
+    } else {
+      // Ambil berdasarkan string kategori (Pegunungan, dll)
+      filteredList = provider.getByCategory(selectedCategory);
+    }
+
+    // 2. Filter Lanjutan Berdasarkan Search Query
+    if (_searchQuery.isEmpty) return filteredList;
+    
+    return filteredList.where((wisata) {
       return wisata.nama.toLowerCase().contains(_searchQuery) || 
              wisata.lokasi.toLowerCase().contains(_searchQuery);
     }).toList();
@@ -213,8 +244,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scaffoldBg = isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA); 
-    
-    // --- WARNA ADAPTIF (Global) ---
     final accentColor = isDark ? Colors.tealAccent[200]! : const Color(0xFF00695C);
     final searchBarBg = isDark ? Colors.grey[800] : Colors.white;
     final searchHintColor = isDark ? Colors.grey[400] : Colors.grey[500];
@@ -226,9 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
         controller: _scrollController,
         physics: const BouncingScrollPhysics(),
         slivers: [
-          // ------------------------------------------------
-          // BAGIAN 1: APP BAR (SEARCH UTAMA)
-          // ------------------------------------------------
+          // APP BAR
           SliverAppBar(
             expandedHeight: 280.0,
             floating: false,
@@ -246,7 +273,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: isDark ? Colors.white : Colors.black87,
                       fontWeight: FontWeight.w900,
                       fontSize: 18,
-                      letterSpacing: -0.5,
                     ),
                   ),
                 ),
@@ -258,7 +284,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       height: 40,
                       decoration: BoxDecoration(
-                        color: searchBarBg, // Warna background search bar
+                        color: searchBarBg,
                         borderRadius: BorderRadius.circular(20),
                         boxShadow: [
                           if (!isDark) BoxShadow(color: Colors.black.withAlpha(10), blurRadius: 4)
@@ -267,13 +293,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: TextField(
                         controller: _searchController,
                         textAlignVertical: TextAlignVertical.center,
-                        style: TextStyle(fontSize: 14, color: searchTextColor), // Warna teks input
-                        cursorColor: accentColor, // Warna kursor
+                        style: TextStyle(fontSize: 14, color: searchTextColor),
+                        cursorColor: accentColor,
                         decoration: InputDecoration(
                           isDense: true,
                           hintText: "Cari destinasi...",
-                          hintStyle: TextStyle(fontSize: 13, color: searchHintColor), // Warna hint
-                          prefixIcon: Icon(Icons.search, color: accentColor, size: 20), // Warna ikon
+                          hintStyle: TextStyle(fontSize: 13, color: searchHintColor),
+                          prefixIcon: Icon(Icons.search, color: accentColor, size: 20),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? GestureDetector(
                                   onTap: () {
@@ -292,7 +318,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            centerTitle: false,
             actions: [
                Container(
                  margin: const EdgeInsets.only(right: 16),
@@ -360,9 +385,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          // ------------------------------------------------
-          // BAGIAN 2: STICKY HEADER
-          // ------------------------------------------------
+          // STICKY HEADER (Kategori)
           SliverPersistentHeader(
             pinned: true,
             delegate: _ModernStickyHeaderDelegate(
@@ -375,9 +398,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          // ------------------------------------------------
-          // BAGIAN 3: LIST DATA
-          // ------------------------------------------------
+          // LIST DATA
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 10, 24, 100),
@@ -391,10 +412,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                             Icon(Icons.travel_explore_rounded, size: 80, color: Colors.grey[isDark ? 700 : 300]),
+                             // Ikon berubah tergantung konteks
+                             Icon(
+                               _categories[_selectedIndex] == 'Favorit' 
+                                  ? Icons.favorite_border_rounded 
+                                  : Icons.travel_explore_rounded, 
+                               size: 80, 
+                               color: Colors.grey[isDark ? 700 : 300]
+                             ),
                              const SizedBox(height: 16),
                              Text(
-                               _searchQuery.isEmpty ? "Belum ada destinasi." : "Destinasi tidak ditemukan.", 
+                               _categories[_selectedIndex] == 'Favorit'
+                                  ? "Belum ada wisata favorit."
+                                  : (_searchQuery.isEmpty ? "Belum ada destinasi." : "Destinasi tidak ditemukan."), 
                                style: TextStyle(color: Colors.grey[500], fontSize: 16),
                              ),
                           ],
@@ -427,7 +457,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildModernCard(Wisata item, BuildContext context, Color accentColor) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    
+    final provider = context.watch<WisataProvider>();
+    final isFav = provider.isFavorite(item.id);
+
     return GestureDetector(
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DetailScreen(wisata: item))),
       child: Container(
@@ -465,6 +497,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              
+              // ✅ FIX: INDICATOR LOVE (CODE BERSIH TANPA ANDROIDX)
+              if (isFav)
+                Positioned(
+                  top: 16, left: 16,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.4), // Background transparan
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.favorite_rounded, color: Colors.redAccent, size: 20),
+                  ),
+                ),
+
               Positioned(
                 bottom: 20, left: 20, right: 20,
                 child: Column(
@@ -522,6 +569,5 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-    
   }
 }

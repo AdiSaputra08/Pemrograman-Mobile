@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class Review {
   final String user;
   final String userImage;
@@ -13,90 +15,115 @@ class Review {
     required this.date,
   });
 
-  factory Review.fromJson(Map<String, dynamic> json) {
+  // ✅ Bisa baca dari JSON (String) ataupun Map (Database)
+  factory Review.fromMap(Map<String, dynamic> map) {
     return Review(
-      user: json['user'] ?? 'Pengguna',
-      userImage: json['userImage'] ?? 'https://i.pravatar.cc/150', 
-      comment: json['comment'] ?? '',
-      rating: (json['rating'] is num) ? (json['rating'] as num).toDouble() : 5.0,
-      date: json['date'] ?? 'Baru saja',
+      user: map['user'] ?? 'Pengguna',
+      userImage: map['userImage'] ?? 'https://i.pravatar.cc/150',
+      comment: map['comment'] ?? '',
+      rating: (map['rating'] is num) ? (map['rating'] as num).toDouble() : 0.0,
+      date: map['date'] ?? 'Baru saja',
     );
   }
 
-  Map<String, dynamic> toJson() => {
+  // Untuk keperluan JSON parsing standar
+  factory Review.fromJson(Map<String, dynamic> json) => Review.fromMap(json);
+
+  Map<String, dynamic> toMap() => {
     'user': user,
     'userImage': userImage,
     'comment': comment,
     'rating': rating,
     'date': date,
   };
+  
+  Map<String, dynamic> toJson() => toMap();
 }
 
 class Wisata {
-  final String id;
+  // ✅ ID tetap Integer untuk SQLite, tapi kita buat aman saat terima String
+  final int? id; 
   final String nama;
   final String deskripsi;
   final String lokasi;
   final String kategori;
-  // ✅ PERUBAHAN: Menggunakan List<String> untuk mendukung carousel gambar
-  final List<String> imageUrls; 
+  final List<String> imageUrls;
   final double rating;
   final List<Review> reviews;
 
   Wisata({
-    required this.id,
+    this.id,
     required this.nama,
     required this.deskripsi,
     required this.lokasi,
     required this.kategori,
-    // ✅ PERUBAHAN
-    required this.imageUrls, 
+    required this.imageUrls,
     required this.rating,
     required this.reviews,
   });
 
-  factory Wisata.fromJson(Map<String, dynamic> json) {
-    var reviewList = json['reviews'] as List?;
-    List<Review> reviewsData = reviewList != null 
-        ? reviewList.map((i) => Review.fromJson(i)).toList() 
-        : [];
+  // ✅ LOGIKA CERDAS: Terima ID String dari JSON, ubah jadi Int untuk SQLite
+  factory Wisata.fromMap(Map<String, dynamic> map) {
     
-    // Logic untuk mengambil list URL.
-    // Jika data lama masih menggunakan 'imageUrl' (string tunggal), konversi menjadi List.
-    List<String> urls;
-    if (json['imageUrls'] is List) {
-      urls = List<String>.from(json['imageUrls']);
-    } else if (json['imageUrl'] is String) {
-      // Jika masih ada 'imageUrl' tunggal (untuk kompatibilitas data lama)
-      urls = [json['imageUrl']];
-    } else {
-      urls = ['https://via.placeholder.com/150'];
+    // 1. Konversi ID (Jembatan JSON "1" -> SQLite 1)
+    int? parsedId;
+    if (map['id'] is int) {
+      parsedId = map['id'];
+    } else if (map['id'] is String) {
+      parsedId = int.tryParse(map['id']); // Coba ubah "123" jadi 123
+    }
+
+    // 2. Handle Gambar (Bisa String JSON atau List Murni)
+    List<String> urls = [];
+    if (map['imageUrls'] is String) {
+      try {
+        var decoded = jsonDecode(map['imageUrls']); // Pecah String JSON jadi List
+        urls = List<String>.from(decoded);
+      } catch (_) {
+        urls = ['https://via.placeholder.com/300'];
+      }
+    } else if (map['imageUrls'] is List) {
+      urls = List<String>.from(map['imageUrls']); // Jika sudah List, ambil langsung
+    }
+
+    // 3. Handle Review (Bisa String JSON atau List Murni)
+    List<Review> reviewData = [];
+    if (map['reviews'] is String) {
+      try {
+        var decoded = jsonDecode(map['reviews']);
+        reviewData = (decoded as List).map((i) => Review.fromMap(i)).toList();
+      } catch (_) {}
+    } else if (map['reviews'] is List) {
+      reviewData = (map['reviews'] as List).map((i) => Review.fromMap(i)).toList();
     }
 
     return Wisata(
-      id: json['id'].toString(),
-      nama: json['nama'] ?? 'Tanpa Nama',
-      deskripsi: json['deskripsi'] ?? '-',
-      lokasi: json['lokasi'] ?? '-',
-      kategori: json['kategori'] ?? 'Lainnya',
-      // ✅ PERUBAHAN: Menggunakan list URL yang sudah diproses
-      imageUrls: urls, 
-      rating: (json['rating'] is num) ? (json['rating'] as num).toDouble() : 4.5,
-      reviews: reviewsData,
+      id: parsedId, // Hasil konversi yang aman
+      nama: map['nama'] ?? 'Tanpa Nama',
+      deskripsi: map['deskripsi'] ?? '-',
+      lokasi: map['lokasi'] ?? '-',
+      kategori: map['kategori'] ?? 'Lainnya',
+      imageUrls: urls.isEmpty ? ['https://via.placeholder.com/300'] : urls,
+      rating: (map['rating'] is num) ? (map['rating'] as num).toDouble() : 0.0,
+      reviews: reviewData,
     );
   }
 
-  Map<String, dynamic> toJson() {
+  // Alias agar kompatibel kalau Bos pakai .fromJson()
+  factory Wisata.fromJson(Map<String, dynamic> json) => Wisata.fromMap(json);
+
+  Map<String, dynamic> toMap() {
     return {
       'id': id,
       'nama': nama,
       'deskripsi': deskripsi,
       'lokasi': lokasi,
       'kategori': kategori,
-      // ✅ PERUBAHAN
-      'imageUrls': imageUrls,
+      'imageUrls': jsonEncode(imageUrls), // Simpan List sebagai Teks JSON
       'rating': rating,
-      'reviews': reviews.map((e) => e.toJson()).toList(),
+      'reviews': jsonEncode(reviews.map((e) => e.toMap()).toList()), // Simpan List sebagai Teks JSON
     };
   }
+
+  Map<String, dynamic> toJson() => toMap();
 }

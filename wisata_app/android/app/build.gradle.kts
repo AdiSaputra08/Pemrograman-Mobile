@@ -7,7 +7,6 @@ plugins {
 android {
     namespace = "com.example.wisata_app"
     compileSdk = 36
-    // ndkVersion = "27.0.12077973"  <-- SAYA MATIKAN BARIS INI BIAR AMAN
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

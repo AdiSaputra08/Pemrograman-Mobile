@@ -13,7 +13,7 @@ void main() {
   runApp(const MyApp());
 }
 
-// ✅ RACIKAN SCROLL LICIN (untuk mengatasi scroll kaku di Android)
+// RACIKAN SCROLL LICIN (untuk mengatasi scroll kaku di Android)
 class SmoothScrollBehavior extends ScrollBehavior {
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) {

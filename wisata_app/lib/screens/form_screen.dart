@@ -21,7 +21,7 @@ class _FormScreenState extends State<FormScreen> {
   late TextEditingController _imageController; 
   late TextEditingController _ratingController;
   String _selectedKategori = 'Pegunungan';
-  final List<String> _kategoriList = ["Pegunungan", "Wisata", "Pantai"];
+  final List<String> _kategoriList = ["Pegunungan", "Wisata", "Pantai", "Alam", "Kuliner", "Lainnya"];
 
   @override
   void initState() {
@@ -30,19 +30,21 @@ class _FormScreenState extends State<FormScreen> {
     _deskController = TextEditingController(text: widget.wisata?.deskripsi ?? '');
     _lokasiController = TextEditingController(text: widget.wisata?.lokasi ?? '');
     
-    // FIX: Mengambil gambar pertama dari List<String>
-    String initialImageUrl = (widget.wisata?.imageUrls.isNotEmpty == true) 
-        ? widget.wisata!.imageUrls[0] 
-        : '';
+    // FIX: Mengambil gambar pertama dari List<String> agar tidak error index
+    String initialImageUrl = '';
+    if (widget.wisata != null && widget.wisata!.imageUrls.isNotEmpty) {
+      initialImageUrl = widget.wisata!.imageUrls[0];
+    }
         
     _imageController = TextEditingController(text: initialImageUrl);
     _ratingController = TextEditingController(text: widget.wisata?.rating.toString() ?? '4.5');
     
     if (widget.wisata != null) {
+      // Pastikan kategori yang tersimpan ada di list, kalau tidak, masukkan sementara
+      if (!_kategoriList.contains(widget.wisata!.kategori)) {
+        _kategoriList.add(widget.wisata!.kategori);
+      }
       _selectedKategori = widget.wisata!.kategori;
-    }
-    if (!_kategoriList.contains(_selectedKategori)) {
-        _kategoriList.add(_selectedKategori);
     }
   }
 
@@ -67,7 +69,10 @@ class _FormScreenState extends State<FormScreen> {
       ];
 
       final newWisata = Wisata(
-        id: widget.wisata?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+        // ✅ PERBAIKAN PENTING 1: 
+        // Jangan generate ID manual pakai DateTime (String).
+        // Biarkan null agar SQLite otomatis generate Auto-Increment (Integer).
+        id: widget.wisata?.id, 
         nama: _namaController.text,
         lokasi: _lokasiController.text,
         deskripsi: _deskController.text,
@@ -80,10 +85,13 @@ class _FormScreenState extends State<FormScreen> {
       final provider = Provider.of<WisataProvider>(context, listen: false);
       
       if (widget.wisata == null) {
+        // Mode Tambah
         provider.addWisata(newWisata);
       } else {
-        // ✅ FIX ERROR: Panggil updateWisata dengan ID dan objek Wisata yang diperbarui
-        provider.updateWisata(widget.wisata!.id, newWisata); 
+        // ✅ PERBAIKAN PENTING 2: 
+        // Provider updateWisata sekarang hanya butuh 1 argumen (objeknya saja).
+        // ID sudah ada di dalam newWisata.id
+        provider.updateWisata(newWisata); 
       }
       
       Navigator.pop(context);
@@ -137,10 +145,10 @@ class _FormScreenState extends State<FormScreen> {
               ),
               const SizedBox(height: 16),
               
-              // Input URL Gambar Utama (kini diwakili oleh gambar pertama dari list)
+              // Input URL Gambar Utama
               _buildTextField(
                 controller: _imageController,
-                label: 'URL Gambar Utama (Link Gambar Pertama)',
+                label: 'URL Gambar Utama',
                 icon: Icons.image_rounded,
                 isDark: isDark,
                 keyboardType: TextInputType.url,
@@ -197,7 +205,7 @@ class _FormScreenState extends State<FormScreen> {
                     labelText: 'Kategori',
                     icon: Icon(Icons.category_rounded, color: Colors.grey),
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 16), // Sesuaikan padding
+                    contentPadding: EdgeInsets.symmetric(vertical: 16),
                   ),
                   value: _selectedKategori,
                   hint: const Text('Pilih Kategori'),
